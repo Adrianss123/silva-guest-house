@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "build:pages": "npm run build -- --base=/silva-guest-house/ && node scripts/pages.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
