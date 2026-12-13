@@ -79,3 +79,13 @@ export function firstBusyNight(start: string, end: string): string {
   }
   return ''
 }
+
+export const extraRates = { breakfast: 12, sauna: 45 } as const
+export type Extras = Record<keyof typeof extraRates, boolean>
+
+export function stayQuote(nights: number, price: number, guests: number, extras: Extras) {
+  const room = calculateTotal(nights, price)
+  const breakfast = room && extras.breakfast ? extraRates.breakfast * nights * guests : 0
+  const sauna = room && extras.sauna ? extraRates.sauna : 0
+  return { room, breakfast, sauna, total: room + breakfast + sauna }
+}

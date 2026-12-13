@@ -1,7 +1,7 @@
 // Run with: node --experimental-strip-types --test src/booking-logic.test.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { demoBusy, firstBusyNight, calculateTotal, fitsCapacity, formatDate, formatNights, isPastDate, localDateKey, nightsBetween, parseDateOnly, validateContact } from '../src/booking-logic.ts'
+import { stayQuote, demoBusy, firstBusyNight, calculateTotal, fitsCapacity, formatDate, formatNights, isPastDate, localDateKey, nightsBetween, parseDateOnly, validateContact } from '../src/booking-logic.ts'
 
 test('date-only calculations handle nights, month and year boundaries', () => {
   assert.equal(nightsBetween('2027-01-05', '2027-01-06'), 1)
@@ -66,4 +66,15 @@ test('demo closures exclude checkout and include every occupied night', () => {
   assert.equal(firstBusyNight(busy, '2027-02-01'), busy)
   assert.equal(firstBusyNight('2026-12-31', '2027-03-01'), busy)
   assert.equal(firstBusyNight('', busy), '')
+})
+
+test('breakfast scales with guests and nights while sauna is charged once', () => {
+  const both = { breakfast: true, sauna: true }
+  assert.deepEqual(stayQuote(3, 140, 3, both), { room: 420, breakfast: 108, sauna: 45, total: 573 })
+  assert.equal(stayQuote(1, 65, 2, both).total, 134)
+  assert.equal(stayQuote(2, 90, 2, { ...both, sauna: false }).total, 228)
+  assert.equal(stayQuote(2, 90, 2, { ...both, breakfast: false }).total, 225)
+  assert.equal(stayQuote(2, 90, 2, { breakfast: false, sauna: false }).total, 180)
+  assert.equal(stayQuote(0, 90, 2, both).total, 0)
+  assert.equal(stayQuote(2, 0, 2, both).total, 0)
 })

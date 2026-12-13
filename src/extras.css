@@ -1,0 +1,22 @@
+.bw-extras {
+  margin: 30px 0 0;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.bw-extras legend { font: 24px var(--serif); margin-bottom: 14px; padding: 0; }
+.bw-extras label, .bw-extras output {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 12px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.bw-extras label { cursor: pointer; }
+.bw-extras label:has(:checked) { background: var(--sage); }
+.bw-extras input { width: 18px; height: 18px; flex: none; accent-color: var(--forest); margin: 0; }
+.bw-extras small { display: block; margin-top: 4px; color: var(--forest); line-height: 1.5; }
+.bw-extras strong { margin-left: auto; white-space: nowrap; }
+.bw-extras output { font-size: 12px; }
+.bw-extras output strong { font: 22px var(--serif); }
