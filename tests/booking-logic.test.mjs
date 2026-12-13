@@ -1,7 +1,7 @@
 // Run with: node --experimental-strip-types --test src/booking-logic.test.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { calculateTotal, fitsCapacity, formatDate, formatNights, isPastDate, localDateKey, nightsBetween, parseDateOnly, validateContact } from '../src/booking-logic.ts'
+import { demoBusy, firstBusyNight, calculateTotal, fitsCapacity, formatDate, formatNights, isPastDate, localDateKey, nightsBetween, parseDateOnly, validateContact } from '../src/booking-logic.ts'
 
 test('date-only calculations handle nights, month and year boundaries', () => {
   assert.equal(nightsBetween('2027-01-05', '2027-01-06'), 1)
@@ -55,4 +55,15 @@ test('price totals cover all accommodation rates and reject invalid duration', (
 test('contact checks name, email, optional phone and consent', () => {
   assert.deepEqual(validateContact({ name: 'Anna Ozola', email: 'anna@example.lv', phone: '', consent: true }), {})
   assert.deepEqual(validateContact({ name: '', email: 'bad', phone: '12ab', consent: false }), { name: 'required', email: 'invalid', phone: 'invalid', consent: 'required' })
+})
+
+test('demo closures exclude checkout and include every occupied night', () => {
+  const start = '2027-01-01'
+  const busy = firstBusyNight(start, '2027-02-01')
+  assert.ok(busy > start)
+  assert.ok(demoBusy(busy))
+  assert.equal(firstBusyNight(start, busy), '')
+  assert.equal(firstBusyNight(busy, '2027-02-01'), busy)
+  assert.equal(firstBusyNight('2026-12-31', '2027-03-01'), busy)
+  assert.equal(firstBusyNight('', busy), '')
 })

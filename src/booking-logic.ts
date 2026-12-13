@@ -60,3 +60,22 @@ export function validateContact(values: ContactValues): ContactErrors {
   if (!values.consent) errors.consent = 'required'
   return errors
 }
+
+// Two simulated closures per 28-day cycle, shared by every accommodation.
+export function demoBusy(date: string): boolean {
+  const time = parseDateOnly(date)
+  if (time === null) return false
+  const day = time / 86_400_000 % 28
+  return day === 4 || day === 5 || day === 19
+}
+
+export function firstBusyNight(start: string, end: string): string {
+  const time = parseDateOnly(start)
+  if (time === null) return ''
+  const limit = Math.min(28, nightsBetween(start, end))
+  for (let i = 0; i < limit; i++) {
+    const night = new Date(time + i * 86_400_000).toISOString().slice(0, 10)
+    if (demoBusy(night)) return night
+  }
+  return ''
+}

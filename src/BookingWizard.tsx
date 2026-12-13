@@ -1,11 +1,12 @@
+import { useLocation } from 'react-router-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight } from 'lucide-react'
-import { calculateTotal, dateFromKey, fitsCapacity, formatDate, formatNights, isPastDate, localDateKey, nightsBetween, validateContact, type ContactErrors } from './booking-logic'
+import { demoBusy, firstBusyNight, calculateTotal, dateFromKey, fitsCapacity, formatDate, formatNights, isPastDate, localDateKey, nightsBetween, validateContact, type ContactErrors } from './booking-logic'
 
 type Lang = 'lv' | 'ru'
 type Stay = { slug: string; name: Record<Lang, string>; price: number; capacity: number; image: string; bed: Record<Lang, string>; desc: Record<Lang, string>; amenities: Record<Lang, string[]> }
 type BookingCopy = {
-  title: string; intro: string; demoPrice: string; steps: string[]; checkIn: string; checkOut: string; selectDate: string; datesHint: string; adults: string; children: string; guests: string; continue: string; back: string; chooseStay: string; perNight: string; total: string; capacity: string; bed: string; amenities: string; select: string; selected: string; contactTitle: string; name: string; email: string; phone: string; optional: string; message: string; consent: string; review: string; nights: string; edit: string; finish: string; demoTitle: string; demoResult: string; availabilityNote: string; dateRequired: string; checkoutInvalid: string; stayRequired: string; capacityError: string; nameRequired: string; emailRequired: string; emailInvalid: string; phoneInvalid: string; consentRequired: string; emptyDate: string; emptyStay: string; summary: string; done: string
+  busy: string; free: string; departureOnly: string; title: string; intro: string; demoPrice: string; steps: string[]; checkIn: string; checkOut: string; selectDate: string; datesHint: string; adults: string; children: string; guests: string; continue: string; back: string; chooseStay: string; perNight: string; total: string; capacity: string; bed: string; amenities: string; select: string; selected: string; contactTitle: string; name: string; email: string; phone: string; optional: string; message: string; consent: string; review: string; nights: string; edit: string; finish: string; demoTitle: string; demoResult: string; availabilityNote: string; dateRequired: string; checkoutInvalid: string; stayRequired: string; capacityError: string; nameRequired: string; emailRequired: string; emailInvalid: string; phoneInvalid: string; consentRequired: string; emptyDate: string; emptyStay: string; summary: string; done: string
 }
 type Props = { lang: Lang; copy: BookingCopy; stays: Stay[] }
 type Contact = { name: string; email: string; phone: string; message: string; consent: boolean }
@@ -25,25 +26,39 @@ function Calendar({ lang, copy, checkIn, checkOut, onSelect, month, setMonth }: 
   const canGoBack = backMonth.getFullYear() > todayMonth.getFullYear() || (backMonth.getFullYear() === todayMonth.getFullYear() && backMonth.getMonth() >= todayMonth.getMonth())
   const weekdayNames = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(lang === 'lv' ? 'lv-LV' : 'ru-RU', { weekday: 'short' }).format(new Date(2024, 0, 1 + i))).map(x => x.replace('.', ''))
   const heading = `${monthLabel}`
+  function checkoutOnly(date: string) {
+    return Boolean(checkIn && !checkOut && date > checkIn && !firstBusyNight(checkIn,date))
+  }
   function moveFocus(date: string, key: string) {
     const value = dateFromKey(date); const offset = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : key === 'ArrowDown' ? 7 : -7
     value.setDate(value.getDate() + offset)
     let next = localDateKey(value)
     if (next < todayKey) next = todayKey
+    while (demoBusy(next) && !checkoutOnly(next)) {
+      if (next <= todayKey && offset < 0) return
+      value.setTime(dateFromKey(next).getTime())
+      value.setDate(value.getDate()+Math.sign(offset))
+      next = localDateKey(value)
+    }
+    value.setTime(dateFromKey(next).getTime())
     setActive(next)
     if (value.getMonth() !== month.getMonth()) setMonth(new Date(value.getFullYear(), value.getMonth(), 1, 12))
     requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-calendar-date="${next}"]`)?.focus())
   }
   return <div className="bw-calendar" aria-label={copy.selectDate}>
     <div className="bw-calendar-head"><button type="button" className="bw-icon-button" aria-label={lang === 'lv' ? 'Iepriekšējais mēnesis' : 'Предыдущий месяц'} disabled={!canGoBack} onClick={() => setMonth(backMonth)}><ChevronLeft size={18}/></button><h3 aria-live="polite">{heading}</h3><button type="button" className="bw-icon-button" aria-label={lang === 'lv' ? 'Nākamais mēnesis' : 'Следующий месяц'} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1, 12))}><ChevronRight size={18}/></button></div>
+    <div className="legend"><span>{copy.free}</span><span>{copy.busy}</span></div>
     <div className="bw-calendar-grid" role="group" aria-label={heading}>
       {weekdayNames.map((name, index) => <div className="bw-weekday" key={index} aria-label={name}>{name}</div>)}
       {cells.map((date, index) => {
         if (!date) return <span className="bw-day-empty" role="presentation" key={`empty-${index}`}/>
-        const disabled = isPastDate(date, todayKey)
+        const past = isPastDate(date, todayKey)
+        const busy = !past && demoBusy(date)
+        const disabled = past || (busy && !checkoutOnly(date))
+        const status = busy ? (disabled ? copy.busy : copy.departureOnly) : copy.free
         const inRange = Boolean(checkIn && checkOut && date >= checkIn && date <= checkOut)
         const selected = date === checkIn || date === checkOut
-        return <button type="button" key={date} data-calendar-date={date} disabled={disabled} aria-label={formatDate(date, lang)} aria-pressed={selected} aria-current={date === todayKey ? 'date' : undefined} className={`bw-day${inRange ? ' in-range' : ''}${selected ? ' selected' : ''}${date === active ? ' active-day' : ''}`} onClick={() => { onSelect(date); setActive(date) }} onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) { event.preventDefault(); moveFocus(date, event.key) } }}>{Number(date.slice(-2))}</button>
+        return <button type="button" key={date} data-calendar-date={date} disabled={disabled} aria-label={formatDate(date, lang) + (past ? "" : ", " + status)} aria-pressed={selected} aria-current={date === todayKey ? 'date' : undefined} className={`bw-day${busy ? ' busy' : ''}${inRange ? ' in-range' : ''}${selected ? ' selected' : ''}${date === active ? ' active-day' : ''}`} onClick={() => { onSelect(date); setActive(date) }} onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) { event.preventDefault(); moveFocus(date, event.key) } }}>{Number(date.slice(-2))}</button>
       })}
     </div>
   </div>
@@ -52,13 +67,19 @@ function Calendar({ lang, copy, checkIn, checkOut, onSelect, month, setMonth }: 
 function Money({ amount, lang }: { amount: number; lang: Lang }) { return <>{new Intl.NumberFormat(lang === 'lv' ? 'lv-LV' : 'ru-RU', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(amount)}</> }
 
 export default function BookingWizard({ lang, copy: c, stays }: Props) {
-  const [step, setStep] = useState(0)
-  const [calendarMonth, setCalendarMonth] = useState(() => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth(), 1, 12) })
-  const [checkIn, setCheckIn] = useState('')
-  const [checkOut, setCheckOut] = useState('')
-  const [adults, setAdults] = useState(2)
+  const initial = useLocation().state ?? {}
+  const arrival = initial.arrival || ''
+  const departure = initial.departure || ''
+  const conflict = firstBusyNight(arrival, departure)
+  const ready = nightsBetween(arrival, departure) > 0 && !isPastDate(arrival) && !conflict
+  const [step, setStep] = useState(ready ? 1 : 0)
+  const [blocked,setBlocked] = useState(conflict)
+  const [calendarMonth, setCalendarMonth] = useState(() => { const now = arrival && !isPastDate(arrival) ? dateFromKey(conflict || arrival) : new Date(); return new Date(now.getFullYear(), now.getMonth(), 1, 12) })
+  const [checkIn, setCheckIn] = useState<string>(ready ? arrival : '')
+  const [checkOut, setCheckOut] = useState<string>(ready ? departure : '')
+  const [adults, setAdults] = useState<number>(initial.guests ?? 2)
   const [children, setChildren] = useState(0)
-  const [staySlug, setStaySlug] = useState('')
+  const [staySlug, setStaySlug] = useState<string>(initial.stay || '')
   const [contact, setContact] = useState<Contact>(emptyContact)
   const [contactErrors, setContactErrors] = useState<ContactErrors>({})
   const [dateError, setDateError] = useState('')
@@ -104,12 +125,16 @@ export default function BookingWizard({ lang, copy: c, stays }: Props) {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   function selectDate(date: string) {
+    setBlocked('')
     setDateError('')
     if (!checkIn || checkOut || date <= checkIn) { setCheckIn(date); setCheckOut(''); return }
+    const busy = firstBusyNight(checkIn,date)
+    if (busy) { setCheckIn(''); setBlocked(busy); return }
     setCheckOut(date)
   }
   function validateDates() {
-    if (!checkIn || !checkOut) { setDateError(c.dateRequired); return false }
+    if (blocked) return false
+    if (!checkIn || !checkOut || isPastDate(checkIn)) { setDateError(c.dateRequired); return false }
     if (nights < 1) { setDateError(c.checkoutInvalid); return false }
     setDateError(''); return true
   }
@@ -149,7 +174,7 @@ export default function BookingWizard({ lang, copy: c, stays }: Props) {
         </div>
         <details className="bw-mobile-summary" open={openSummary} onToggle={event => setOpenSummary((event.currentTarget as HTMLDetailsElement).open)}><summary>{c.summary}<span>{selectedStay && nights > 0 ? <Money amount={total} lang={lang}/> : c.emptyStay}</span></summary>{summary}</details>
         <div className="bw-layout"><div className="bw-main">
-          {step === 0 && <div className="bw-step"><div className="bw-step-heading"><p className="eyebrow">01 — {c.steps[0]}</p><h2>{c.steps[0]}</h2><p>{c.datesHint}</p></div><div className="bw-date-layout"><Calendar lang={lang} copy={c} checkIn={checkIn} checkOut={checkOut} onSelect={selectDate} month={calendarMonth} setMonth={setCalendarMonth}/><div className="bw-date-fields"><div className="bw-date-value"><span>{c.checkIn}</span><strong>{checkIn ? formatDate(checkIn, lang) : c.selectDate}</strong></div><div className="bw-date-value"><span>{c.checkOut}</span><strong>{checkOut ? formatDate(checkOut, lang) : c.selectDate}</strong></div><fieldset className="bw-guest-count"><legend>{c.guests} · {partySize}</legend>{[[c.adults, adults, setAdults, 1], [c.children, children, setChildren, 0]].map(([label, count, setter, minimum]) => <div className="bw-guest-row" key={String(label)}><span>{String(label)}</span><div><button type="button" aria-label={`${lang === 'lv' ? 'Samazināt' : 'Уменьшить'} ${label}`} disabled={Number(count) <= Number(minimum)} onClick={() => (setter as (v: number) => void)(Number(count) - 1)}>−</button><output>{Number(count)}</output><button type="button" aria-label={`${lang === 'lv' ? 'Palielināt' : 'Увеличить'} ${label}`} disabled={partySize >= 4} onClick={() => (setter as (v: number) => void)(Number(count) + 1)}>+</button></div></div>)}</fieldset></div></div>{dateError&&<p className="bw-error" role="alert">{dateError}</p>}<div className="bw-actions"><button className="button dark" type="button" onClick={nextFromDates}>{c.continue}<ArrowRight size={16}/></button></div></div>}
+          {step === 0 && <div className="bw-step"><div className="bw-step-heading"><p className="eyebrow">01 — {c.steps[0]}</p><h2>{c.steps[0]}</h2><p>{c.datesHint}</p><p>{c.availabilityNote}</p></div><div className="bw-date-layout"><Calendar lang={lang} copy={c} checkIn={checkIn} checkOut={checkOut} onSelect={selectDate} month={calendarMonth} setMonth={setCalendarMonth}/><div className="bw-date-fields"><div className="bw-date-value"><span>{c.checkIn}</span><strong>{checkIn ? formatDate(checkIn, lang) : c.selectDate}</strong></div><div className="bw-date-value"><span>{c.checkOut}</span><strong>{checkOut ? formatDate(checkOut, lang) : c.selectDate}</strong></div><fieldset className="bw-guest-count"><legend>{c.guests} · {partySize}</legend>{[[c.adults, adults, setAdults, 1], [c.children, children, setChildren, 0]].map(([label, count, setter, minimum]) => <div className="bw-guest-row" key={String(label)}><span>{String(label)}</span><div><button type="button" aria-label={`${lang === 'lv' ? 'Samazināt' : 'Уменьшить'} ${label}`} disabled={Number(count) <= Number(minimum)} onClick={() => (setter as (v: number) => void)(Number(count) - 1)}>−</button><output>{Number(count)}</output><button type="button" aria-label={`${lang === 'lv' ? 'Palielināt' : 'Увеличить'} ${label}`} disabled={partySize >= 4} onClick={() => (setter as (v: number) => void)(Number(count) + 1)}>+</button></div></div>)}</fieldset></div></div>{blocked && <p className="bw-error" role="alert">{c.busy} · {formatDate(blocked,lang)}. {c.datesHint}</p>}{dateError&&<p className="bw-error" role="alert">{dateError}</p>}<div className="bw-actions"><button className="button dark" type="button" onClick={nextFromDates}>{c.continue}<ArrowRight size={16}/></button></div></div>}
           {step === 1 && <div className="bw-step"><div className="bw-step-heading"><p className="eyebrow">02 — {c.steps[1]}</p><h2>{c.chooseStay}</h2><p>{c.demoPrice}</p></div><div className="bw-stays">{stays.map(stay => { const valid = fitsCapacity(adults, children, stay.capacity); const active = staySlug === stay.slug; return <article className={`bw-stay${active ? ' chosen' : ''}${!valid ? ' unavailable' : ''}`} key={stay.slug}><img src={stay.image} alt={stay.name[lang]}/><div className="bw-stay-body"><div className="bw-stay-title"><div><h3>{stay.name[lang]}</h3><p>{stay.desc[lang]}</p></div><span className="bw-capacity">{stay.capacity} {c.capacity}</span></div><div className="bw-stay-facts"><span><b>{c.bed}:</b> {stay.bed[lang]}</span><span><b>{c.amenities}:</b> {stay.amenities[lang].join(' · ')}</span></div><div className="bw-stay-bottom"><p><strong>{formattedNight.format(stay.price)}</strong><small> / {c.perNight} · {c.demoPrice}</small>{nights > 0&&<span className="bw-stay-total">{nights} × {formattedNight.format(stay.price)} = <b><Money amount={calculateTotal(nights, stay.price)} lang={lang}/></b></span>}</p><button type="button" disabled={!valid} aria-pressed={active} onClick={() => { setStaySlug(stay.slug); setNotice('') }} className={`button ${active ? 'dark' : 'bw-select'}`}>{active ? c.selected : c.select}</button></div>{!valid&&<p className="bw-capacity-error" role="note">{c.capacityError}</p>}</div></article>})}</div>{notice&&<p className="bw-error" role="alert">{notice}</p>}<div className="bw-actions between"><button className="bw-back" type="button" onClick={() => changeStep(0)}><ArrowLeft size={16}/>{c.back}</button><button className="button dark" type="button" onClick={nextFromStay}>{c.continue}<ArrowRight size={16}/></button></div></div>}
           {step === 2 && <div className="bw-step"><div className="bw-step-heading"><p className="eyebrow">03 — {c.steps[2]}</p><h2 ref={contactHeading} tabIndex={-1}>{c.contactTitle}</h2><p>{c.availabilityNote}</p></div><div className="bw-form">
             <label>{c.name}<input value={contact.name} autoComplete="name" aria-invalid={Boolean(contactErrors.name)} aria-describedby={contactErrors.name ? 'bw-name-error' : undefined} onChange={event => updateContact('name', event.target.value)}/>{fieldError('name')&&<span id="bw-name-error" className="bw-error" role="alert">{fieldError('name')}</span>}</label>
